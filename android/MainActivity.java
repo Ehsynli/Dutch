@@ -17,6 +17,7 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Toast;
 import com.google.firebase.messaging.FirebaseMessaging;
+import org.json.JSONObject;
 
 public class MainActivity extends Activity {
     private static final String APP_PAGE = "file:///android_asset/index.html";
@@ -35,6 +36,12 @@ public class MainActivity extends Activity {
         web.getSettings().setAllowContentAccess(false);
         web.addJavascriptInterface(new AppControls(), "AndroidReading");
         web.setWebViewClient(new WebViewClient() {
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                if (!url.startsWith(APP_PAGE)) return;
+                FirebaseMessaging.getInstance().getToken().addOnSuccessListener(MainActivity.this,
+                    token -> web.evaluateJavascript("window.receivePushToken(" + JSONObject.quote(token) + ")", null));
+            }
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 String target = request.getUrl().toString();

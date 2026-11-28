@@ -288,9 +288,44 @@ function readingArticle(text, interactive) {
       '</section>').join('') : readingBody(text, interactive)) + '</article>';
 }
 const printReading = '<button type="button" id="print-reading" class="action">Print PDF</button>';
+const savedReadingKey = 'dutch-saved-readings-v1';
+function savedReadings() {
+  try {
+    const stored = JSON.parse(localStorage.getItem(savedReadingKey));
+    return Array.isArray(stored) ? stored : [];
+  } catch { return []; }
+}
+function sameReading(a,b) {
+  return a.heading === b.heading && a.range === b.range &&
+    JSON.stringify(a.chapters ?? a.paragraphs) === JSON.stringify(b.chapters ?? b.paragraphs);
+}
+function readingForRoute(route) {
+  if (route === 'reading-generated') return generatedStory;
+  return readingById.get(route) ?? savedReadings().find(text => text.id === route);
+}
+function saveCurrentReading(button) {
+  if (!generatedStory) return;
+  const readings = savedReadings();
+  if (!readings.some(text => sameReading(text,generatedStory))) {
+    const id = 'reading-saved-' + crypto.randomUUID();
+    try { localStorage.setItem(savedReadingKey,JSON.stringify([{...generatedStory,id},...readings])); }
+    catch {
+      document.getElementById('save-reading-status').textContent = 'Mətni bu cihazda saxlamaq mümkün olmadı.';
+      return;
+    }
+  }
+  button.disabled = true;
+  button.textContent = 'Saved';
+  document.getElementById('save-reading-status').textContent = 'Mətn Reading bölməsində saxlanıldı.';
+}
 function readingPage() {
+  const saved = savedReadings();
   return '<div class="reading-index">' + title('Reading') + printReading +
-    (generatedStory ? '<a class="card reading-text" href="#reading-generated">' + escapeHtml(generatedStory.heading) + '</a>' : '') +
+    (generatedStory && !saved.some(text => sameReading(text,generatedStory)) ? '<a class="card reading-text" href="#reading-generated">' + escapeHtml(generatedStory.heading) + '</a>' : '') +
+    (saved.length ? '<details class="reading-theme saved-texts"><summary>Saved Texts <span class="saved-count">' + saved.length + '</span></summary><div class="saved-text-list">' + saved.map(text =>
+      '<a class="card reading-text" href="#' + escapeHtml(text.id) + '"><h3 lang="nl">' +
+      escapeHtml(text.heading) + '</h3><p class="reading-range">Lüğət · ' + escapeHtml(text.range) + '</p></a>'
+    ).join('') + '</div></details>' : '') +
     readings.map((texts, index) => '<section class="reading-theme"><h2 lang="nl">' +
       themes[index].number + '. ' + escapeHtml(themes[index].title) + '</h2>' +
       texts.map(text => '<a class="card reading-text" href="#' + text.id + '"><h3 lang="nl">' +
@@ -299,7 +334,13 @@ function readingPage() {
     '<div class="reading-print-all">' + readings.flat().map(text => readingArticle(text, false)).join('') + '</div>';
 }
 function readingDetail(text) {
-  return '<div class="reading-controls"><a href="#reading">Reading</a>' + printReading + '</div>' +
+  const isDraft = text === generatedStory;
+  const savedEntry = savedReadings().find(item => item.id === text.id || (isDraft && sameReading(item,text)));
+  return '<div class="reading-controls"><a href="#reading">Reading</a><div>' + printReading +
+    (isDraft ? ' <button type="button" id="save-reading" class="action"' +
+      (savedEntry ? ' disabled>Saved' : '>Save') + '</button>' : '') +
+    (savedEntry ? ' <button type="button" id="delete-reading" class="action" data-saved-id="' + escapeHtml(savedEntry.id) + '">Delete</button>' : '') + '</div></div>' +
+    (isDraft ? '<p id="save-reading-status" role="status"></p>' : '') +
     readingArticle(text, true) + '<dialog id="reading-gloss" aria-labelledby="reading-gloss-word">' +
     '<form method="dialog"><button type="submit" aria-label="Bağla">×</button></form>' +
     '<h2 id="reading-gloss-word" lang="nl"></h2><p id="reading-gloss-definition" lang="en"></p></dialog>';
@@ -307,9 +348,31 @@ function readingDetail(text) {
 function handleReadingClick(event) {
   const button = event.target.closest('button');
   if (!button) return;
+  if (button.id === 'save-reading') {
+    saveCurrentReading(button);
+    return;
+  }
   if (button.id === 'print-reading') {
-    if (window.AndroidReading) window.AndroidReading.print();
-    else window.print();
+    window.print();
+    return;
+  }
+  if (button.id === 'delete-reading') {
+    if (!confirm('Bu saxlanmış hekayəni silmək istəyirsən?')) return;
+    const id = button.dataset.savedId;
+    const all = savedReadings();
+    const deleted = all.find(text => text.id === id);
+    if (!deleted) return;
+    try {
+      localStorage.setItem(savedReadingKey,JSON.stringify(all.filter(text => text.id !== id)));
+      if (generatedStory && sameReading(generatedStory,deleted)) {
+        generatedStory = null;
+        localStorage.removeItem('dutch-generated-story');
+      }
+    } catch {
+      alert('Hekayəni silmək mümkün olmadı. Yenidən yoxla.');
+      return;
+    }
+    location.hash = 'reading';
     return;
   }
   const word = readingWords.get(button.dataset.readingWord);

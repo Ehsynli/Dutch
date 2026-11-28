@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#f8faf8">
 <title>Dutch Learning</title>
-<link rel="icon" type="image/png" href="app-icon-192.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" type="image/png" href="/app-icon-192.png">
 <style>
 *{box-sizing:border-box}
 :root{font-family:system-ui,sans-serif;color:#203e30;background:#f8faf8}
@@ -27,6 +28,10 @@ p{color:#51675a;line-height:1.55;margin:0}
 .tile:hover{filter:brightness(.97)}
 .icon{width:1.5rem;height:1.5rem;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 .tile .icon{width:1.85rem;height:1.85rem}
+.home-nastya{display:flex;align-items:center;gap:1rem;min-height:6rem;padding:1rem 1.25rem;background:#e8f2e7;border-radius:1.25rem;color:#203e30;text-decoration:none;font-size:1.35rem;font-weight:600}
+.home-latest{display:block;margin-top:.8rem;color:#315f43;text-decoration:none;white-space:pre-wrap;overflow-wrap:anywhere;max-height:9rem;overflow:hidden}
+.grammar-list{margin-top:.6rem}.grammar-list a{display:block}.grammar-list .card{margin-top:.7rem}
+#grammar-form label{display:block;font-weight:650;margin:.7rem 0 .25rem}#grammar-form input,#grammar-form textarea{box-sizing:border-box;display:block;width:100%;border:1px solid #a9beae;border-radius:.65rem;padding:.7rem;font:inherit;color:#203e30}#grammar-form textarea{resize:vertical}
 .card{margin-top:1.2rem;padding:1.15rem 1.25rem;background:#fff;border:1px solid #dfe9e0;border-radius:1.25rem}
 .card h2{font-size:1rem;margin:0}
 .progress-head{display:flex;justify-content:space-between;align-items:center;gap:.5rem;margin-bottom:.8rem}
@@ -40,12 +45,14 @@ nav a{display:grid;justify-items:center;gap:.25rem;padding:.45rem .1rem;color:#5
 nav a .icon{box-sizing:content-box;padding:.3rem .7rem;border-radius:1rem}
 nav a[aria-current=page]{color:#203e30;font-weight:750}
 nav a[aria-current=page] .icon{background:#e8f2e7}
+body.home-open .nastya-nav{display:none}
 a:focus-visible,button:focus-visible{outline:2px solid #2c6945;outline-offset:3px}
 dl{margin:0}dl div{display:flex;justify-content:space-between;gap:1rem;padding:.6rem 0}dl div+div{border-top:1px solid #e8eee8}dd{margin:0;color:#51675a}
 button{font:inherit;color:inherit;background:#e8f2e7;border:1px solid #cedfd0;border-radius:.65rem;padding:.5rem .8rem;margin:.65rem .25rem .65rem 0;cursor:pointer}
 [hidden]{display:none!important}
 .practice-toolbar{display:flex;align-items:center;justify-content:space-between;gap:.75rem}
 .action{display:inline-block;background:#e8f2e7;border-radius:.65rem;padding:.55rem .8rem;color:#203e30;font-weight:700;text-decoration:none;margin:.25rem 0}
+.profile-code{display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap}.profile-code code{overflow-wrap:anywhere;font-size:1rem}.profile-code-status{margin:0}
 .disclosure summary{cursor:pointer;font-weight:700;overflow-wrap:anywhere}
 summary:focus-visible,input:focus-visible{outline:2px solid #2c6945;outline-offset:3px}
 .subsections{margin-top:.65rem}
@@ -86,12 +93,20 @@ legend{font-weight:750}
 .correct{color:#25623b}.incorrect{color:#9b392d}
 .reading-theme{margin-top:1.6rem}
 .reading-theme h2{font-size:1.2rem;margin:0}
+.saved-texts{border:1px solid #dce8dd;border-radius:1.1rem;background:#fff;padding:1rem 1.15rem}
+.saved-texts summary{cursor:pointer;font-size:1.2rem;font-weight:700;list-style:none;display:flex;align-items:center;gap:.55rem}
+.saved-texts summary::-webkit-details-marker{display:none}
+.saved-texts summary::before{content:'▸';font-size:1rem;color:#315f43;transition:transform .2s}
+.saved-texts[open] summary::before{transform:rotate(90deg)}
+.saved-count{font-size:.85rem;color:#587265;font-weight:500}
+.saved-text-list{padding-top:.4rem}
 .reading-text h3{margin:0}
 .reading-range{font-size:.875rem;margin:.15rem 0 .55rem;font-weight:650}
 .reading-text{display:block;color:inherit;text-decoration:none}
 .reading-text:hover,.reading-text:focus-visible{border-color:#629372;background:#f4f8f3}
 .reading-text .reading-range{margin-bottom:0}
 .reading-controls{display:flex;justify-content:space-between;align-items:center;gap:1rem;margin:1rem 0}
+.reading-controls>div{display:flex;flex-wrap:wrap;gap:.4rem}
 .reading-controls a{color:#315f43;font-weight:700}
 .reading-sheet{background:#fff;border:1px solid #dfe9e0;border-radius:1.25rem;padding:clamp(1rem,4vw,2rem)}
 .reading-sheet h1{font-size:clamp(2rem,6vw,3rem);letter-spacing:-.035em}
@@ -149,7 +164,7 @@ body.nastya-open{background:#edf3ee;overflow:hidden}
 @media print{
   :root{background:#fff;color:#13261d}
   main{width:auto;margin:0;padding:0}
-  nav,#print-reading,.reading-index,.reading-controls,#reading-gloss{display:none}
+  nav,#print-reading,#save-reading-status,.reading-index,.reading-controls,#reading-gloss{display:none}
   .reading-print-all{display:block}
   .reading-print-all .reading-sheet+.reading-sheet{break-before:page}
   main:has(.reading-sheet)>.brand{display:none}
@@ -187,6 +202,7 @@ body.nastya-open{background:#edf3ee;overflow:hidden}
 <script src="practice.js"></script>
 <script src="reading.js"></script>
 <script src="nastya.js"></script>
+<script src="grammar.js"></script>
 <script>
 const icon = name => '<svg class="icon" aria-hidden="true"><use href="#' + name + '"></use></svg>';
 const menus = [
@@ -195,7 +211,7 @@ const menus = [
   ['exercises', 'Exercises', 'pencil'],
   ['reading', 'Reading', 'readingIcon']
 ];
-const navigation = [['home', 'Home', 'house'], menus[0], ['progress', 'Progress', 'chart'], ['profile', 'Profile', 'person']];
+const navigation = [['home', 'Home', 'house'], ['dutch', 'Dutch', 'book'], ['progress', 'Progress', 'chart'], ['profile', 'Profile', 'person']];
 const title = (heading, subtitle = '') => '<header><h1 tabindex="-1">' + heading + '</h1>' + (subtitle ? '<p>' + subtitle + '</p>' : '') + '</header>';
 const pages = {
   vocabulary: vocabularyPage,
@@ -204,29 +220,30 @@ const pages = {
   tasks: nastyaTasksPage,
   exercises: exercisePage,
   progress: progressPage,
-  home: () => title('<span lang="nl">Welkom!</span>', 'Holland dilini birlikdə öyrənək.') + '<section class="grid" aria-label="Dərs bölmələri">' + menus.map(([key, label, symbol]) => '<a class="tile ' + key + '" href="#' + key + '">' + icon(symbol) + '<span>' + label + '</span></a>').join('') + '</section>' + progressCards(),
-  grammar: title('Grammar', 'İndiki zaman') + '<section class="card"><h2 lang="nl">Leren</h2><dl><div><dt lang="nl">ik</dt><dd lang="nl">leer</dd></div><div><dt lang="nl">jij / hij / zij</dt><dd lang="nl">leert</dd></div><div><dt lang="nl">wij / jullie / zij</dt><dd lang="nl">leren</dd></div></dl></section>',
+  home: nastyaHome,
+  dutch: () => title('<span lang="nl">Welkom!</span>', 'Holland dilini birlikdə öyrənək.') + '<section class="grid" aria-label="Dərs bölmələri">' + menus.map(([key, label, symbol]) => '<a class="tile ' + key + '" href="#' + key + '">' + icon(symbol) + '<span>' + label + '</span></a>').join('') + '</section>' + progressCards(),
+  grammar: grammarPage,
   reading: readingPage,
-  profile: () => title('Profile') +
-    (window.AndroidReading ? '<section class="card"><h2>Telefon bildirişləri</h2>' +
-      '<button type="button" id="android-enable-push">Bildirişlərə icazə ver</button>' +
-      '<button type="button" id="android-copy-token">Sınaq tokenini kopyala</button></section>' : '') + nastyaSettings() + '<section class="card"><dl><div><dt>Öyrəndiyin dil</dt><dd>Holland dili</dd></div><div><dt>Nümunə gündəlik hədəf</dt><dd>20 söz</dd></div></dl></section>'
+  profile: () => title('Profile') + nastyaSettings() + '<section class="card"><h2>Kod</h2><div class="profile-code"><code id="profile-code">84388c4df9161773a0c5a6b01e8e7acd</code><button type="button" id="copy-profile-code">Copy</button></div><p class="profile-code-status" id="copy-profile-code-status" role="status"></p></section>' + '<section class="card"><dl><div><dt>Öyrəndiyin dil</dt><dd>Holland dili</dd></div><div><dt>Nümunə gündəlik hədəf</dt><dd>20 söz</dd></div></dl></section>'
 };
 const view = document.getElementById('view');
 const nav = document.getElementById('nav');
 function render(focusHeading = false) {
   const requested = location.hash.slice(1);
-  const reading = requested === 'reading-generated' ? generatedStory : readingById.get(requested);
-  const page = reading ? 'reading' : Object.hasOwn(pages, requested) ? requested : 'home';
-  view.innerHTML = reading ? readingDetail(reading) : typeof pages[page] === 'function' ? pages[page]() : pages[page];
+  const reading = readingForRoute(requested);
+  const grammar = requested.startsWith('grammar-') ? grammarItems().find(row => requested === 'grammar-' + row.id) : null;
+  const page = reading ? 'reading' : grammar || requested === 'grammar-new' ? 'grammar' : Object.hasOwn(pages, requested) ? requested : 'home';
+  view.innerHTML = reading ? readingDetail(reading) : grammar || requested === 'grammar-new' ? grammarDetail(grammar) : typeof pages[page] === 'function' ? pages[page]() : pages[page];
   view.classList.toggle('nastya-enter', page === 'nastya');
   document.body.classList.toggle('nastya-open', page === 'nastya');
+  document.body.classList.toggle('home-open', page === 'home');
   try {
     if (page === 'nastya') localStorage.setItem('dutch-resume-nastya', '1');
     else localStorage.removeItem('dutch-resume-nastya');
   } catch {}
   if (page === 'vocabulary') syncSelection();
   if (page === 'nastya') scrollNastyaChat();
+  if (page === 'home') loadHomeLatest();
   if (page === 'tasks' || page === 'notifications') loadNastyaFeed(page);
   nav.innerHTML = navigation.map(([key, label, symbol]) => '<a href="#' + key + '"' + (key === page ? ' aria-current="page"' : '') + '>' + icon(symbol) + '<span>' + label + '</span></a>').join('');
   window.scrollTo(0, 0);
@@ -236,14 +253,11 @@ view.addEventListener('change', handlePracticeChange);
 view.addEventListener('submit', handlePracticeSubmit);
 view.addEventListener('submit', handleNastyaSubmit);
 view.addEventListener('submit', handleNastyaTask);
+view.addEventListener('submit', handleGrammarSubmit);
 view.addEventListener('input', event => {
   if (event.target.id === 'chat-message') saveNastyaDraft(event.target.value);
 });
 view.addEventListener('click', handlePrepareText);
-view.addEventListener('click', event => {
-  if (event.target.id === 'android-enable-push') window.AndroidReading?.enablePush();
-  if (event.target.id === 'android-copy-token') window.AndroidReading?.copyPushToken();
-});
 view.addEventListener('click', handleNotificationOpen);
 view.addEventListener('toggle', event => {
   const id = event.target.dataset?.open;
@@ -253,6 +267,13 @@ view.addEventListener('toggle', event => {
 }, true);
 view.addEventListener('click', handleExerciseNavigation);
 view.addEventListener('click', handleReadingClick);
+view.addEventListener('click', handleGrammarDelete);
+view.addEventListener('click', async event => {
+  if (event.target.id !== 'copy-profile-code') return;
+  const status = document.getElementById('copy-profile-code-status');
+  try { await navigator.clipboard.writeText(document.getElementById('profile-code').textContent); status.textContent = 'Kopyalandı.'; }
+  catch { status.textContent = 'Kopyalanmadı. Kodu seçib əl ilə kopyala.'; }
+});
 window.addEventListener('hashchange', () => render(true));
 setInterval(() => {
   if (!document.hidden && location.hash === '#notifications') loadNastyaFeed('notifications');

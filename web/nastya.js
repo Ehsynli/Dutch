@@ -25,6 +25,20 @@ try { generatedStory = JSON.parse(localStorage.getItem('dutch-generated-story'))
 
 const nastyaConnectionKey = 'dutch-ai-connection';
 const nastyaWorkerUrl = 'https://nastya-ai-assistant.huseynlielshad.workers.dev';
+let devicePushToken = '';
+window.receivePushToken = async token => {
+  if (typeof token !== 'string' || !token) return;
+  devicePushToken = token;
+  if (!readNastyaConnection()) return;
+  try {
+    await dutchRequest('push/register',{token});
+    const status = document.getElementById('nastya-push-status');
+    if (status) status.textContent = 'Bu telefon push bildirişləri üçün qoşuldu.';
+  } catch (error) {
+    const status = document.getElementById('nastya-push-status');
+    if (status) status.textContent = 'Push bağlantısı: ' + error.message;
+  }
+};
 
 function readNastyaConnection() {
   try {
@@ -52,7 +66,7 @@ function nastyaPage() {
     '<header class="nastya-header"><a href="#home" aria-label="Ana səhifəyə qayıt">←</a>' +
     '<img class="nastya-avatar" src="nastya-avatar.png" alt=""><div class="nastya-identity"><h1 id="nastya-heading" tabindex="-1">Nastya</h1><span class="nastya-online">online</span></div><a class="nastya-task-link" href="#tasks">Tapşırıqlar</a></header>' +
     '<div id="nastya-thread" class="nastya-chat" role="log" aria-label="Söhbət tarixçəsi" tabindex="0">' +
-    (messages.length ? messages.map(({role,content}) => '<p class="chat-' + role + '">' +
+    (messages.length ? messages.map(({role,content,notificationId}) => '<p class="chat-' + role + '"' + (notificationId ? ' data-chat-notification="' + escapeHtml(notificationId) + '"' : '') + '>' +
       escapeHtml(content) + '</p>').join('') : '<p class="chat-assistant">Salam! Mən Nastya. Sənə necə kömək edə bilərəm?</p>') +
     '</div><form id="nastya-message" class="nastya-composer">' +
     '<p class="nastya-status" role="status">' + escapeHtml(chatStatus) + '</p>' +
@@ -62,7 +76,35 @@ function nastyaPage() {
 }
 function scrollNastyaChat() {
   const thread = document.getElementById('nastya-thread');
-  if (thread) thread.scrollTop = thread.scrollHeight;
+  if (!thread) return;
+  const target = sessionStorage.getItem('dutch-chat-focus');
+  const row = target && [...thread.querySelectorAll('[data-chat-notification]')].find(item => item.dataset.chatNotification === target);
+  if (row) { row.scrollIntoView({block:'center'}); sessionStorage.removeItem('dutch-chat-focus'); }
+  else thread.scrollTop = thread.scrollHeight;
+}
+function nastyaHome() {
+  return title('Welkom Elshad') + '<a class="home-nastya" href="#nastya"><img class="nastya-avatar" src="nastya-avatar.png" alt="">Ask Nastya</a>' +
+    '<section class="card"><h2>Son xatırlatma və bildiriş</h2><a id="home-latest" class="home-latest" href="#notifications">Yüklənir…</a></section>';
+}
+async function loadHomeLatest() {
+  const link = document.getElementById('home-latest');
+  if (!link) return;
+  try {
+    const {notifications} = await dutchRequest('notifications',{});
+    if (!link.isConnected) return;
+    const latest = notifications?.find(item => item.text);
+    if (!latest) { link.textContent = 'Hələ bildiriş yoxdur.'; return; }
+    link.textContent = latest.text;
+    link.href = '#nastya';
+    link.onclick = () => {
+      const key = String(latest.id);
+      if (!nastyaChat.some(message => message.notificationId === key)) {
+        nastyaChat.push({role:'assistant',content:latest.text,notificationId:key});
+        try { localStorage.setItem(nastyaHistoryKey,JSON.stringify(nastyaChat)); } catch {}
+      }
+      sessionStorage.setItem('dutch-chat-focus',key);
+    };
+  } catch (error) { if (link.isConnected) link.textContent = error.message; }
 }
 function nastyaSettings() {
   const connection = readNastyaConnection();
@@ -71,7 +113,7 @@ function nastyaSettings() {
     '<label for="nastya-token">Tətbiq üçün giriş kodu</label><input id="nastya-token" name="token" type="password" required minlength="32" autocomplete="off">' +
     '<label><input name="remember" type="checkbox" checked> Bu cihazda yadda saxla</label><br>' +
     '<button type="submit">Qoş</button><p id="nastya-connect-status" role="status">' +
-    (connection ? 'Nastya qoşulub.' : '') + '</p></form></section>';
+    (connection ? 'Nastya qoşulub.' : '') + '</p><p id="nastya-push-status" role="status"></p></form></section>';
 }
 const reminderClock = new Intl.DateTimeFormat('en-GB', {
   timeZone:'Europe/Amsterdam', year:'numeric', month:'2-digit', day:'2-digit',
@@ -141,6 +183,16 @@ async function replyWithNastyaList(kind) {
     }).join('\n');
 }
 
+function nastyaDeleteId(message) {
+  const text = message.toLocaleLowerCase('az').normalize('NFD').replace(/\p{M}/gu,'')
+    .replace(/ı/g,'i').replace(/ə/g,'e').trim().replace(/^nastya[,:]?\s+/,'');
+  const match = /^(?:(?:tapsiriq|task)\s+)?#?([1-9]\d*)(?:-?(?:ni|nu|ne|i|u))?\s+(?:sil|sile?rsen|sile?rsenmi)[.!?]?$/.exec(text)
+    ?? /^sil\s+(?:(?:tapsiriq|task)\s+)?#?([1-9]\d*)[.!?]?$/.exec(text)
+    ?? /^(?:(?:tapsiriq|task)\s+)?#?([1-9]\d*)(?:-?(?:ni|nu|ne|i|u))?\s+(?:sil|sile?rsen|sile?rsenmi)\s+(?:zehmet olmasa|lutfen)[.!?]?$/.exec(text);
+  const id = Number(match?.[1]);
+  return Number.isSafeInteger(id) ? id : null;
+}
+
 async function handleNastyaSubmit(event) {
   const form = event.target;
   if (form.id !== 'nastya-connect' && form.id !== 'nastya-message') return;
@@ -162,6 +214,7 @@ async function handleNastyaSubmit(event) {
       else localStorage.removeItem(nastyaConnectionKey);
       form.elements.token.value = '';
       status.textContent = 'Nastya qoşuldu.';
+      if (devicePushToken) await window.receivePushToken(devicePushToken);
     } catch (error) { status.textContent = error.message; }
     finally { button.disabled = false; }
     return;
@@ -177,9 +230,14 @@ async function handleNastyaSubmit(event) {
   const messages = [...nastyaChat.slice(-15), {role:'user',content}];
   render();
   try {
+    const deletion = nastyaDeleteId(content);
     const reminder = parseNastyaReminder(content);
     let reply;
-    if (reminder?.error) {
+    if (deletion !== null) {
+      const result = await dutchRequest('tasks',{action:'delete',id:deletion});
+      if (result.deleted !== deletion) throw new Error('Silmə təsdiqi alınmadı.');
+      reply = '#' + deletion + ' tapşırığı silindi.';
+    } else if (reminder?.error) {
       reply = reminder.error;
     } else if (reminder) {
       await dutchRequest('tasks',{action:'create',title:reminder.title,reminder:reminder.reminder});
